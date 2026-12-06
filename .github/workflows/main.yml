@@ -10,9 +10,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Generate Zero-Dependency Android WebView Project
+      - name: Generate Android App with Custom Icon & Native Loading Bar
         run: |
-          mkdir -p app/src/main/java/com/chaossquad/game
+          mkdir -p app/src/main/java/com/chaossquad/game app/src/main/res/mipmap-xxxhdpi
+
+          # Grab custom game icon from repo or live GitHub Pages
+          if [ -f icon-512.png ]; then
+            cp icon-512.png app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          else
+            curl -fsSL "https://hazem304.github.io/-Chaos-squad-/icon-512.png" -o app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          fi
 
           cat << 'EOF' > settings.gradle
           pluginManagement {
@@ -47,8 +54,8 @@ jobs:
                   applicationId "com.chaossquad.game"
                   minSdk 24
                   targetSdk 34
-                  versionCode 20
-                  versionName "2.0"
+                  versionCode 21
+                  versionName "2.1"
               }
               buildTypes {
                   release { minifyEnabled false }
@@ -69,6 +76,7 @@ jobs:
               <application
                   android:allowBackup="true"
                   android:hardwareAccelerated="true"
+                  android:icon="@mipmap/ic_launcher"
                   android:label="CHAOS SQUAD 2.0"
                   android:theme="@android:style/Theme.NoTitleBar.Fullscreen"
                   android:usesCleartextTraffic="true">
@@ -91,16 +99,26 @@ jobs:
 
           import android.annotation.SuppressLint;
           import android.app.Activity;
+          import android.graphics.Color;
           import android.os.Bundle;
+          import android.view.Gravity;
           import android.view.View;
           import android.view.WindowManager;
+          import android.webkit.CookieManager;
           import android.webkit.WebChromeClient;
           import android.webkit.WebSettings;
           import android.webkit.WebView;
           import android.webkit.WebViewClient;
+          import android.widget.FrameLayout;
+          import android.widget.LinearLayout;
+          import android.widget.ProgressBar;
+          import android.widget.TextView;
 
           public class MainActivity extends Activity {
               private WebView webView;
+              private LinearLayout loadingBox;
+              private ProgressBar progressBar;
+              private TextView progressText;
 
               @SuppressLint("SetJavaScriptEnabled")
               @Override
@@ -112,16 +130,73 @@ jobs:
                       | View.SYSTEM_UI_FLAG_FULLSCREEN
                       | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                   );
+
+                  FrameLayout root = new FrameLayout(this);
+                  root.setBackgroundColor(Color.parseColor("#0b0e14"));
+
                   webView = new WebView(this);
+                  webView.setBackgroundColor(Color.parseColor("#0b0e14"));
                   WebSettings ws = webView.getSettings();
                   ws.setJavaScriptEnabled(true);
                   ws.setDomStorageEnabled(true);
                   ws.setDatabaseEnabled(true);
                   ws.setMediaPlaybackRequiresUserGesture(false);
-                  ws.setUserAgentString(ws.getUserAgentString().replace("; wv", ""));
-                  webView.setWebViewClient(new WebViewClient());
-                  webView.setWebChromeClient(new WebChromeClient());
-                  setContentView(webView);
+                  ws.setCacheMode(WebSettings.LOAD_DEFAULT);
+                  CookieManager.getInstance().setAcceptCookie(true);
+                  CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
+
+                  // Native Dark-Gold Loading Overlay so players immediately see live progress
+                  loadingBox = new LinearLayout(this);
+                  loadingBox.setOrientation(LinearLayout.VERTICAL);
+                  loadingBox.setGravity(Gravity.CENTER);
+                  loadingBox.setBackgroundColor(Color.parseColor("#0b0e14"));
+                  loadingBox.setPadding(64, 32, 64, 32);
+
+                  TextView title = new TextView(this);
+                  title.setText("CHAOS SQUAD 2.0");
+                  title.setTextColor(Color.parseColor("#FDE047"));
+                  title.setTextSize(28);
+                  title.setGravity(Gravity.CENTER);
+
+                  progressText = new TextView(this);
+                  progressText.setText("جاري تحميل اللعبة... 5%");
+                  progressText.setTextColor(Color.parseColor("#7DD3FC"));
+                  progressText.setTextSize(15);
+                  progressText.setGravity(Gravity.CENTER);
+                  progressText.setPadding(0, 18, 0, 16);
+
+                  progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+                  progressBar.setMax(100);
+                  progressBar.setProgress(5);
+                  LinearLayout.LayoutParams pbLp = new LinearLayout.LayoutParams(620, 26);
+                  progressBar.setLayoutParams(pbLp);
+
+                  loadingBox.addView(title);
+                  loadingBox.addView(progressText);
+                  loadingBox.addView(progressBar);
+
+                  webView.setWebViewClient(new WebViewClient() {
+                      @Override
+                      public void onPageFinished(WebView view, String url) {
+                          view.evaluateJavascript("window.ChaosAndroidApp = true;", null);
+                          loadingBox.setVisibility(View.GONE);
+                      }
+                  });
+                  webView.setWebChromeClient(new WebChromeClient() {
+                      @Override
+                      public void onProgressChanged(WebView view, int newProgress) {
+                          progressBar.setProgress(newProgress);
+                          progressText.setText("جاري تحميل اللعبة... " + newProgress + "%");
+                          if (newProgress >= 100) loadingBox.setVisibility(View.GONE);
+                      }
+                  });
+
+                  root.addView(webView, new FrameLayout.LayoutParams(
+                      FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+                  root.addView(loadingBox, new FrameLayout.LayoutParams(
+                      FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+                  setContentView(root);
+
                   webView.loadUrl("https://hazem304.github.io/-Chaos-squad-/");
               }
 
