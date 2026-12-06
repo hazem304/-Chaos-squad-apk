@@ -14,11 +14,11 @@ jobs:
         run: |
           mkdir -p app/src/main/java/com/chaossquad/game app/src/main/res/mipmap-xxxhdpi
 
-          # Grab custom game icon from repo or live GitHub Pages
+          # Grab custom game icon from repo, GitHub Pages, or extract directly from live index.html
           if [ -f icon-512.png ]; then
             cp icon-512.png app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
-          else
-            curl -fsSL "https://hazem304.github.io/-Chaos-squad-/icon-512.png" -o app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          elif ! curl -fsSL "https://hazem304.github.io/-Chaos-squad-/icon-512.png" -o app/src/main/res/mipmap-xxxhdpi/ic_launcher.png; then
+            python3 -c "import urllib.request, re, base64; h=urllib.request.urlopen('https://hazem304.github.io/-Chaos-squad-/').read().decode('utf-8','ignore'); m=re.search(r'avatar_pass_paid\s*:\s*[\"\x27]data:image/[^;]+;base64,([^\"\x27]+)', h); open('app/src/main/res/mipmap-xxxhdpi/ic_launcher.jpg','wb').write(base64.b64decode(m.group(1)))"
           fi
 
           cat << 'EOF' > settings.gradle
@@ -145,7 +145,6 @@ jobs:
                   CookieManager.getInstance().setAcceptCookie(true);
                   CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
 
-                  // Native Dark-Gold Loading Overlay so players immediately see live progress
                   loadingBox = new LinearLayout(this);
                   loadingBox.setOrientation(LinearLayout.VERTICAL);
                   loadingBox.setGravity(Gravity.CENTER);
